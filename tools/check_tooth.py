@@ -19,14 +19,18 @@ Lip 按 tooth.json 下载发布包并解压到目标目录。这几处一旦对�
 
 用法：
   python tools/check_tooth.py
+  python tools/check_tooth.py --tag v26.60.8 --asset release/LeviLamina-HologramLib-26.60.8.zip
 """
 from __future__ import annotations
 
+import argparse
 import io
 import json
 import os
 import re
 import sys
+import zipfile
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOTH = os.path.join(ROOT, "tooth.json")
@@ -59,7 +63,7 @@ def fail(msg: str) -> int:
     return 1
 
 
-def main() -> int:
+def check(tag: str | None = None) -> int:
     if not os.path.isfile(TOOTH):
         return fail("缺少 tooth.json")
 
@@ -103,10 +107,13 @@ def main() -> int:
     if len(urls) != 1:
         return fail("assets.urls 应为 1 条")
     version = str(tooth.get("version", ""))
-    expected_zip = EXPECTED["zip_name"].replace("{{version}}", version)
-    normalized = urls[0].replace("{{version}}", version)
-    if not normalized.endswith("/" + expected_zip):
-        return fail(f"发布包文件名应为 {expected_zip}，当前 {urls[0]!r}")
+    if re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version) is None:
+        return fail(f"正式版版本号应为 X.Y.Z，当前 {version!r}")
+    if tag is not None and tag != f"v{version}":
+        return fail(f"发布 tag 应为 v{version}，当前 {tag!r}")
+    expected_url = "https://{{tooth}}/releases/download/v{{version}}/" + EXPECTED["zip_name"]
+    if urls[0] != expected_url:
+        return fail(f"发布包 URL 应为 {expected_url}，当前 {urls[0]!r}")
 
     placements = assets[0].get("placements") or []
     if len(placements) != 1:
@@ -118,23 +125,6 @@ def main() -> int:
         return fail(f"placements.src 应为 {EXPECTED['zip_root']}，当前 {place.get('src')!r}")
     if (place.get("dest") or "").replace("\\", "/").rstrip("/") != EXPECTED["dest"]:
         return fail(f"placements.dest 应为 {EXPECTED['dest']}，当前 {place.get('dest')!r}")
-
-    # 资产地址的 tag 段必须与 release.yml 的去前缀规则一致：
-    #   Lip 只认 v<semver> 形式的 tag，所以 tooth 里写 v{{version}}、工作流里去掉 v 再比对版本
-    release_yml = os.path.join(ROOT, ".github", "workflows", "release.yml")
-    if os.path.isfile(release_yml):
-        rel = io.open(release_yml, encoding="utf-8").read()
-        url_tag = re.search(r"/releases/download/([^/]*)\{\{version\}\}/", urls[0])
-        if url_tag is None:
-            return fail("发布包 URL 里找不到 {{version}} 占位")
-        prefix = url_tag.group(1)
-        if not prefix:
-            return fail("发布包 URL 的 tag 段缺少 v 前缀（Lip 只认 v<semver> 的 tag）")
-        if ('-replace "^' + prefix + '"') not in rel:
-            return fail(
-                f"tooth 的 tag 前缀 {prefix!r} 与 release.yml 的版本比对规则不一致"
-                f"（应为 -replace \"^{prefix}\"）"
-            )
 
     # 打包脚本必须真的产出同名 zip、且根目录就是这个文件夹
     pack = io.open(PACK, encoding="utf-8").read()
@@ -149,6 +139,33 @@ def main() -> int:
         f"（包里 {EXPECTED['zip_root']}，格式 {tooth['format_version']} 标记 {tooth['format_uuid']}）"
     )
     return 0
+
+
+def check_asset(asset: Path, version: str) -> int:
+    expected = EXPECTED["zip_name"].replace("{{version}}", version)
+    if asset.name != expected:
+        return fail(f"资产文件名应为 {expected}，当前 {asset.name!r}")
+    try:
+        with zipfile.ZipFile(asset) as archive:
+            packaged = json.loads(archive.read(EXPECTED["zip_root"] + "manifest.json"))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile) as err:
+        return fail(f"无法读取 {asset} 内的插件清单：{err}")
+    if packaged.get("version") != version:
+        return fail(f"ZIP 内插件版本应为 {version}，当前 {packaged.get('version')!r}")
+    print(f"[tooth] 通过：{asset.name} 内版本为 {version}")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--tag", help="待发布的 Git tag（例如 v26.60.8）")
+    parser.add_argument("--asset", type=Path, help="待发布的 LeviLamina ZIP")
+    args = parser.parse_args()
+    result = check(args.tag)
+    if result == 0 and args.asset is not None:
+        version = json.loads(Path(MANIFEST).read_text(encoding="utf-8"))["version"]
+        return check_asset(args.asset, version)
+    return result
 
 
 if __name__ == "__main__":

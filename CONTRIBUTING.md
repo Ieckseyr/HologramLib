@@ -50,8 +50,8 @@ clang-format -i <改过的文件>
 
 ## 发版
 
-1. `manifest.json` 的 `version` = tag 名
-2. 需要时推高 `HOLOGLIB_API_VERSION`
-3. `docs/versions/changelog.md` + `.en.md` 写条目
-4. `docs/versions/api-version-matrix.md` + `.en.md` 补行
-5. 跑完上面的检查，出包，打 tag
+1. 同步 `manifest.json`、`tooth.json` 和 `platform/endstone/pyproject.toml` 的发布版本（例如 `26.60.8`）。Lip 按 tag 对应提交里的 `tooth.json` 解析下载地址，只改 `main` 不会修复已发布的 tag。
+2. 需要时推高 `HOLOGLIB_API_VERSION`。
+3. 在 `docs/versions/changelog.md` 和英文版补条目，在 `docs/versions/api-version-matrix.md` 和英文版补行。
+4. 运行 `python tools/check_tooth.py --tag v26.60.8`（替换为待发布 tag），通过后将同步版本的提交打上 `v<版本>` tag。
+5. 通过 tag 工作流出包；若手工发布，先运行 `python tools/publish_release.py --check`。手工发布脚本会检查 ZIP 内的插件版本，并要求 GitHub 上的 tag 与本地已校验的 tag 指向同一个提交。
