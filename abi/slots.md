@@ -1,4 +1,4 @@
-# ABI 槽位表（0x012900 / ABI 戳 1）
+# ABI 槽位表（0x012B00 / ABI 戳 2）
 
 > 本文件由 `python tools/abi_tool.py extract --md-out abi/slots.md` 生成，不要手改。
 > 虚函数声明顺序 = 虚表槽位号。**只能在尾部追加**。
@@ -385,18 +385,6 @@
 | 1 | pure | `bool closeForm(std::string const&)` |
 | 2 | pure | `int closeAllForms()` |
 
-## ILocatorBar
-
-| # | 种类 | 签名 |
-|---|---|---|
-| 0 | default | `~ILocatorBar()` |
-| 1 | pure | `bool setWaypoint(std::string const&, std::string const&, float, float, float, int, int color = -1, bool visible =)` |
-| 2 | pure | `bool hideFromOthers(std::string const&, bool)` |
-| 3 | pure | `bool isHiddenFromOthers(std::string const&)` |
-| 4 | pure | `bool removeWaypoint(std::string const&, std::string const&)` |
-| 5 | pure | `int clearWaypoints(std::string const&)` |
-| 6 | pure | `int waypointCount(std::string const&)` |
-
 ## IPlayerVisibility
 
 | # | 种类 | 签名 |
@@ -419,6 +407,8 @@
 | 4 | pure | `bool clearBlock(std::string const&, int, int, int)` |
 | 5 | pure | `void clearAll(std::string const&)` |
 | 6 | pure | `std::string describeFor(std::string const&)` |
+| 7 | pure | `EntityInfo queryEntity(std::int64_t)` |
+| 8 | pure | `bool alignEntity(std::string const&, std::int64_t)` |
 
 ## IBossBar
 
@@ -441,17 +431,6 @@
 | 1 | pure | `bool setElement(std::string const&, HudElement, bool)` |
 | 2 | pure | `int setElements(std::string const&, int, bool)` |
 | 3 | pure | `bool resetAll(std::string const&)` |
-
-## ILocatorBarExt
-
-| # | 种类 | 签名 |
-|---|---|---|
-| 0 | default | `~ILocatorBarExt()` |
-| 1 | pure | `bool setIcon(std::string const&, std::string const&, std::string const&)` |
-| 2 | pure | `bool setIconSize(std::string const&, std::string const&, float, float)` |
-| 3 | pure | `bool attachEntity(std::string const&, std::string const&, int64_t)` |
-| 4 | pure | `bool clearAttach(std::string const&, std::string const&)` |
-| 5 | pure | `bool setGroup(std::string const&, std::string const&, std::string const&)` |
 
 ## IActorEffect
 
@@ -536,12 +515,12 @@
 | 24 | pure | `bool removeActorInteractListener(uint64_t)` |
 | 25 | pure | `IItemActor& itemActors()` |
 | 26 | pure | `IFormControl& formControl()` |
-| 27 | pure | `ILocatorBar& locatorBar()` |
+| 27 | pure | `IReservedDomain& reservedSlot27()` |
 | 28 | pure | `IPlayerVisibility& playerVisibility()` |
 | 29 | pure | `IShapeDrawerExt& shapeExt()` |
 | 30 | pure | `IBossBar& bossBars()` |
 | 31 | pure | `IHud& hud()` |
-| 32 | pure | `ILocatorBarExt& locatorBarExt()` |
+| 32 | pure | `IReservedDomain& reservedSlot32()` |
 | 33 | pure | `IActorEffect& actorEffects()` |
 | 34 | pure | `ISidebar& sidebar()` |
 | 35 | pure | `IPlayerRespawn& playerRespawn()` |
@@ -579,3 +558,5 @@
 | PlayerPacketMask | `bool spawn` `bool tab` `bool motion` `bool state` `bool skin` |
 | EntityView | `std::string identifier` `std::string asPlayer` `std::string skinId` `float scale` `float yOffset` `bool hidden` `bool hasNametag` `std::string nametag` `bool nametagAlwaysShow` `int pose` `bool hasPose` `float metaScale` `bool hasMetaScale` `int variant` `bool hasVariant` `int markVariant` `bool hasMarkVariant` `int colorIndex` `bool hasColorIndex` `int color2` `bool hasColor2` |
 | BlockView | `std::string type` |
+| EntityInfo | `std::string identifier` `std::string nameTag` `bool hasNameTag` `bool isPlayer` `float health` `std::int32_t variant` `std::int32_t markVariant` |
+| IReservedDomain | `virtual ~IReservedDomain()` |

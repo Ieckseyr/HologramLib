@@ -46,6 +46,11 @@
 - 修复 26.60.3 删除方位条接口后遗留的 `LocatorBarApi` 引用（`plugin.py`、`__init__.py`、`test_shape_api.py`）——残留引用让 endstone 包在 import 阶段就 `NameError`。
 - 验证：`test_shape_api.py` 533 项全过；服务端 BDS 1.26.71.1 / endstone 0.11.18 冷启动加载、启用、停用均正常，日志 `core 26.71.0`。
 
+### CI
+
+- 补齐 ABI 基线 `abi/v1.36.0.json`、`abi/v1.37.0.json` 并重生成 `abi/slots.md`（此前基线停在 1.35.0，`build.yml` 的「ABI 契约」步骤自 26.60.4 起一直红）。
+- `tools/test_abi_tool.py` 的布局戳断言改为从当前头文件动态取戳（不再写死 1→2）；`tools/shim_test.js` 去掉 26.60.3 已移除的 `locatorBarSet` 断言，改用现存导出/分组。
+
 ### 已知未覆盖
 
 - LeviLamina 目标未重新构建（等 LeviLamina 26.71 SDK）；`platform/levilamina` 代码未改。

@@ -105,7 +105,13 @@ def main():
     expect("指出枚举", "枚举值变了" in r.stdout, r.stdout)
 
     print("[7] 破坏槽位 + 布局戳 +1 → 仍然失败（破坏改动要走大版本流程）")
-    breaking_stamped = mid.replace("HOLOGLIB_ABI_STAMP = 1", "HOLOGLIB_ABI_STAMP = 2", 1)
+    # 从当前头文件取戳（不能写死 1→2：抬过戳后基线本身就是 2）
+    m_stamp = re.search(r"HOLOGLIB_ABI_STAMP = (\d+)", original)
+    assert m_stamp, "头文件里找不到 HOLOGLIB_ABI_STAMP"
+    stamped_value = int(m_stamp.group(1)) + 1
+    breaking_stamped = mid.replace(
+        f"HOLOGLIB_ABI_STAMP = {m_stamp.group(1)}", f"HOLOGLIB_ABI_STAMP = {stamped_value}", 1
+    )
     r = run("check", "-H", write_variant(tmp, "mid_stamped.h", breaking_stamped))
     expect("退出码 1", r.returncode == 1, f"got {r.returncode}")
     expect("不再报戳未抬", "HOLOGLIB_ABI_STAMP 未抬" not in r.stdout, r.stdout)
