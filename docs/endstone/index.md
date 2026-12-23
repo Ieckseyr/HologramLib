@@ -23,7 +23,7 @@ build.cmd --deploy E:\some_server\plugins
 启用日志：
 
 ```
-[Hologramlib] HologramLib 已启用 (endstone 版, core 26.60.1, PrimitiveShapes id=328)
+[Hologramlib] HologramLib 已启用 (endstone 版, core 26.71.0, PrimitiveShapes id=328)
 ```
 
 ## 第一个功能

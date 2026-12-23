@@ -3,6 +3,8 @@
 Endstone 侧的 HologramLib：与 LeviLamina 版共用同一份协议编码（仓库根 `core/`），
 协议字节由 `holo_core.dll` 产出，Python 只负责状态与调度。
 
+当前适配：**endstone 0.11.18 · BDS 1.26.71（协议 2259）**，wheel 版本 `26.71.0`。
+
 ## 装法
 
 ```bat

@@ -7,6 +7,7 @@
 
 | 发布版本 | API | 协议线 | 主要内容 | 新增导出 | C++ 消费方 |
 |---|---|---|---|---|---|
+| `26.71.0`（endstone） | 1.37.0 | 26.71 | **endstone 26.71 适配**：协议 2225（r26_u6）→ **2259**（r26_u7 / BDS 1.26.71.1），bedrock-protocol schema 补齐 2259 版本门并重编 `holo_core.dll`（core 26.71.0）；修复 26.60.3 删除方位条后 endstone 包残留的 `LocatorBarApi` 引用（包一导入就报 `NameError`）；物品 id 表更新到 1.26.70（1.26.71 为热修，无新增物品）。LeviLamina 侧等官方 26.71 平台更新后再适配，`manifest.json` / `tooth.json` 暂保持 26.60.8。 | 0 | 无需重编（公开头 / ABI 未变，C ABI 符号未变） |
 | `26.60.8` | 1.37.0 | 26.60 | **热修**：`viewBlockById` 在 26.60.7 不可用（`normaliseType` 给 `#id` 补了 `minecraft:` 前缀，导致回退到注册表查询失败）；endstone 包 `__init__.py` 的版本常量写在 `from __future__` 之前导致 `SyntaxError`（wheel 装不上）；补齐 `lib/exports.json` 的 3 条版本导出（450 条）。ABI 未变，无需重编。 | 0 | 无需重编 |
 | `26.60.7` | 1.37.0 | 26.60 | **库内新增**：LSE 导出 `viewBlockById`（按 network id 覆盖方块）、`viewBlockEntity`（hex/base64 NBT 发 `BlockActorData`）、`blockFakeResolveNbt` / `blockFakeSetNbt` / `blockFakeSetBlockEntity`（SNBT 直接铺假方块与方块实体）；C ABI 新增 `holo_core_encode_block_actor_data`（符号 67 → 68）；endstone 新增 `view_block_by_id` / `view_block_entity`。导出 442 → 447。**ABI 未变**（头文件未动，1.37.0 / 0x012B00 / stamp 2）。 | 5 | 无需重编 |
 | `26.60.6` | 1.37.0 | 26.60 | **修复**：形状删除不生效 —— `ShapeWire` 无条件写 `shape_type`（`mType` 默认 Box），删除包被客户端当成更新。`mType` 改为 optional，删除包只剩 `network_id`。ABI 未变，**无需重编**。 | 0 | 无需重编 |
@@ -24,6 +25,31 @@
 | `26.40.9` | 1.27.0 | 26.40 | `EntityView::skinId`（同 id 换模型）、真实实体交互事件、ABI 布局戳 | 类方法 | 需重新编译（虚表追加） |
 | `26.40.8` | 1.26.0 | 26.40 | 逐观看者覆盖、四个界面域 | 若干 | 需重新编译 |
 
+
+
+## 26.71.0 — endstone 适配（协议 2259）
+
+本版先落 **endstone 侧**；LeviLamina 侧等官方 26.71 平台更新后再适配，`manifest.json` / `tooth.json` 暂保持 26.60.8（避免在 26.60 服务端误装）。
+
+### 协议
+
+- 协议基线：2225（`protocol-docs r26_u6`，1.26.61.1）→ **2259**（`protocol-docs r26_u7`，1.26.71.1）。
+- `bedrock-protocol` 0.4.6 的 schema 人工补齐 2259 版本门（15 个 `protocol/*.py`），重新生成并安装静态库；改动随仓库保存在 `tools/protocol-schema/bedrock-protocol-0.4.6-2259.patch`（本地 `.llsdk/endstone-proto/bedrock-protocol` 已打上）。
+- `core/proto/Version.h`：`kProtocolVersion` 2225 → 2259；`core/c_api.cpp`：core 版本串 → `26.71.0`。
+- 用 `tools/protocol_audit.py ids` 对拍：源码用到的 36 个包 id 与 `r26_u7` 文档全部一致。
+- HologramLib 实际发出的包在 2225 → 2259 之间**字段线格式没有变化**（`AddActor` / `AddPlayer` 的 optional `passenger_block_data` 内层新增了 `block_type` / `pack_uuid`，HologramLib 不填该可选字段，输出字节不变）。
+- 未搬运的 2259 差异是若干纯改名（`Enchant::Type` → `EnchantmentType`、`ItemStackRequestActionType.CraftDiscPress`、`ContainerEnumName` 的 `DiscPress*`），线格式不变，HologramLib 也不使用。
+
+### endstone
+
+- wheel 版本 → `26.71.0`；`holo_core.dll` 重编（core `26.71.0`）；物品 id 表重生成到 1.26.70。
+- 修复 26.60.3 删除方位条接口后遗留的 `LocatorBarApi` 引用（`plugin.py`、`__init__.py`、`test_shape_api.py`）——残留引用让 endstone 包在 import 阶段就 `NameError`。
+- 验证：`test_shape_api.py` 533 项全过；服务端 BDS 1.26.71.1 / endstone 0.11.18 冷启动加载、启用、停用均正常，日志 `core 26.71.0`。
+
+### 已知未覆盖
+
+- LeviLamina 目标未重新构建（等 LeviLamina 26.71 SDK）；`platform/levilamina` 代码未改。
+- `eas.py` 的 `StringAttributeData` 因旧生成器不支持版本化 union 别名，四个版本一律可见（2259 编码正确，低版本解码更宽松）。
 
 
 ## 26.60.4 — 协议前置迁移（sculk → bedrock-protocol）
