@@ -52,7 +52,6 @@ __all__ = [
     "PlayerEffectApi",
     "FakeBlockApi",
     "ActorEffectApi",
-    "LocatorBarApi",
     "PlayerRespawnApi",
     "ItemActorApi",
     "ItemDisplayApi",

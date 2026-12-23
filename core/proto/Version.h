@@ -9,7 +9,7 @@ namespace debugshape_export::core::proto {
 
 namespace bp = ::bedrock::protocol;
 
-inline constexpr int kProtocolVersion = 2225; // protocol-docs r26_u6 = 1.26.61.1
+inline constexpr int kProtocolVersion = 2259; // protocol-docs r26_u7 = 1.26.71.1
 
 // ── 基础类型 ─────────────────────────────────────────────────────────────
 using BlockPos       = bp::BlockPos;

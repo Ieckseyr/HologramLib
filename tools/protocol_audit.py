@@ -7,7 +7,7 @@ bedrock-protocol 仓库里人工维护（见 docs/internal/协议升级流程.md
 
 用法：
     python tools/protocol_audit.py ids
-    python tools/protocol_audit.py ids --docs ../../.llsdk/protocol-docs-r26_u6
+    python tools/protocol_audit.py ids --docs ../../.llsdk/protocol-docs-r26_u7
     python tools/protocol_audit.py fields AddPlayerPacket SerializedSkinRef
 
 ids   ：从 core/ 与 platform/ 里扫出用到的包名，编译探针取 bp 侧 Id，
@@ -26,7 +26,7 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DEFAULT_DOCS = ROOT.parent.parent / ".llsdk" / "protocol-docs-r26_u6"
+DEFAULT_DOCS = ROOT.parent.parent / ".llsdk" / "protocol-docs-r26_u7"
 INCLUDE = ROOT.parent.parent / ".llsdk" / "endstone-proto" / "install" / "include"
 CLANG_CL = pathlib.Path(r"C:\Program Files\LLVM\bin\clang-cl.exe")
 

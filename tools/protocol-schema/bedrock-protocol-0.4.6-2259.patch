@@ -1,0 +1,555 @@
+diff --git a/protocol/__init__.py b/protocol/__init__.py
+index 0b33b28..11b252f 100644
+--- a/protocol/__init__.py
++++ b/protocol/__init__.py
+@@ -43,7 +43,7 @@ optional member reads `_unused: Literal[True]` then `x: T | None`.
+ from enum import auto
+ from typing import Any, TypeAliasType, Union
+ 
+-__version__ = 2225
++__version__ = 2259
+ 
+ 
+ def _identity(cls):
+diff --git a/protocol/actor.py b/protocol/actor.py
+index ab6f88b..c31a501 100644
+--- a/protocol/actor.py
++++ b/protocol/actor.py
+@@ -2,6 +2,8 @@
+ registry, and the packets that spawn, move, remove and animate one. world/actor/.
+ Not the player -- world/actor/player/ is player.py."""
+ 
++import uuid
++
+ from enum import Enum, IntEnum, auto
+ from typing import Literal
+ 
+@@ -165,7 +167,8 @@ class ActorFlags(IntEnum):
+     USES_UNIFORM_AIR_DRAG = value(128, since=975)
+     NAMEPLATE_DEPTH_TESTED = value(129, since=975)
+     NOT_PICKABLE_FROM_INSIDE = value(130, since=2168)
+-    COUNT = auto()
++    COUNT = value(131, until=2259)
++    COUNT = value(133, since=2259)
+ 
+ 
+ class ActorDataIDs(IntEnum, uint8):
+@@ -437,6 +440,8 @@ class PassengerOfBlockArguments:
+     rotation: float
+     rotation_limit: float
+     emote_type: EmoteType
++    block_type: uint64 = field(since=2259)
++    pack_uuid: uuid.UUID = field(since=2259)
+ 
+ 
+ @packet(id=13)
+diff --git a/protocol/block.py b/protocol/block.py
+index 3ac46af..238200b 100644
+--- a/protocol/block.py
++++ b/protocol/block.py
+@@ -165,7 +165,7 @@ class UpdateSubChunkBlocksPacket:
+ type EntityNetId = uvarint32
+ 
+ 
+-@packet(id=167)
++@packet(id=167, until=2259)
+ class RemoveVolumeEntityPacket:
+     entity_net_id: EntityNetId
+     dimension_type: DimensionType
+@@ -183,7 +183,7 @@ class AddVolumeEntityPacket:
+     min_engine_version: str
+ 
+ 
+-@packet(id=166, since=944)
++@packet(id=166, since=944, until=2259)
+ class AddVolumeEntityPacket:
+     entity_net_id: EntityNetId
+     components: CompoundTag
+diff --git a/protocol/command.py b/protocol/command.py
+index a113f4b..49a5853 100644
+--- a/protocol/command.py
++++ b/protocol/command.py
+@@ -146,6 +146,7 @@ class CommandBlockUpdatePacket:
+     track_output: bool
+     tick_delay: int32
+     execute_on_first_tick: bool
++    last_output_is_raw_message: bool = field(since=2259)
+ 
+ 
+ class CommandOriginType(Enum, uint8):
+@@ -233,6 +234,8 @@ class CurrentCmdVersion(Enum):
+     UNKNOWN_053 = value(53, since=2225)  # TODO: 53 to 55 unnamed until a header branch above r26_u5
+     UNKNOWN_054 = value(54, since=2225)
+     UNKNOWN_055 = value(55, since=2225)
++    GAME_TEST_RUN_SET_MULTI_TAG = value(56, since=2259)
++    SAME_ACTOR_BLOCK_REPLACEMENT_RETAINS_ITEMS_FIX = value(57, since=2259)
+     COUNT = auto()
+     LATEST = COUNT - 1
+ 
+@@ -257,6 +260,7 @@ class CommandOutputMessage:
+     message_id: str
+     successful: bool
+     params: list[str]
++    raw_message: str | None = field(since=2259)
+ 
+ 
+ class CommandOutput:
+diff --git a/protocol/data_store.py b/protocol/data_store.py
+index ecaa4f4..1ba2c10 100644
+--- a/protocol/data_store.py
++++ b/protocol/data_store.py
+@@ -22,7 +22,7 @@ class DataStoreUpdate:
+     update_count: uint32
+ 
+ 
+-@type(since=924)
++@type(since=924, until=2259)
+ class DataStoreUpdate:
+     data_store_name: str
+     property: str
+@@ -32,6 +32,14 @@ class DataStoreUpdate:
+     path_update_count: uint32
+ 
+ 
++@type(since=2259)
++class DataStoreUpdate:
++    variable_name: str
++    data: double | bool | str
++    update_count: uint32
++
++
++@type(until=2259)
+ class DataStoreChange:
+     data_store_name: str
+     property: str
+@@ -39,10 +47,23 @@ class DataStoreChange:
+     new_data: DynamicValue
+ 
+ 
++@type(since=2259)
++class DataStoreChange:
++    variable_name: str
++    update_count: uint32
++    new_data: double | bool | str
++
++
++@type(until=2259)
+ class DataStoreRemoval:
+     data_store_name: str
+ 
+ 
++@type(since=2259)
++class DataStoreRemoval:
++    variable_name: str
++
++
+ @packet(id=330, since=898)
+ class ClientboundDataStorePacket:
+     updates: list[DataStoreUpdate | DataStoreChange | DataStoreRemoval]
+diff --git a/protocol/eas.py b/protocol/eas.py
+index 7d8192b..e181a22 100644
+--- a/protocol/eas.py
++++ b/protocol/eas.py
+@@ -46,6 +46,10 @@ class ColorAttributeOperation(IntEnum):
+     MULTIPLY = 4
+ 
+ 
++class StringAttributeOperation(IntEnum):
++    OVERRIDE = 0
++
++
+ class EasingType(Enum, uint32):
+     LINEAR = 0, "linear"
+     SPRING = 1, "spring"
+@@ -109,7 +113,12 @@ class ColorAttributeData:
+     operation: ColorAttributeOperation = field(type=str)
+ 
+ 
+-type AttributeDataVariant = BoolAttributeData | FloatAttributeData | ColorAttributeData
++class StringAttributeData:
++    value: str
++    operation: StringAttributeOperation = field(type=str)
++
++
++type AttributeDataVariant = BoolAttributeData | FloatAttributeData | ColorAttributeData | StringAttributeData
+ 
+ 
+ @type(since=2225)
+diff --git a/protocol/input.py b/protocol/input.py
+index 2f00767..040cb73 100644
+--- a/protocol/input.py
++++ b/protocol/input.py
+@@ -20,6 +20,7 @@ class InputMode(IntEnum, uint32):
+     TOUCH = 2
+     GAME_PAD = 3
+     MOTION_CONTROLLER_DEPRECATED = 4
++    GAME_PAD_AND_MOUSE = value(5, since=2259)
+     COUNT = auto()
+ 
+ 
+diff --git a/protocol/inventory.py b/protocol/inventory.py
+index 09b9a73..15e7040 100644
+--- a/protocol/inventory.py
++++ b/protocol/inventory.py
+@@ -5,7 +5,7 @@ Not the legacy transaction family -- world/inventory/transaction/, in transactio
+ 
+ from enum import IntEnum, auto
+ 
+-from protocol import field, int8, int16, int32, packet, uint8, uint32, uvarint32, value, varint32
++from protocol import field, int8, int16, int32, packet, type, uint8, uint32, uvarint32, uvarint64, value, varint32
+ from protocol.actor import ActorRuntimeID, ActorUniqueID
+ from protocol.common import BlockPos
+ from protocol.item import NetworkItemStackDescriptor, SerializedNetworkItemStackDescriptor
+@@ -100,6 +100,7 @@ class ContainerEnumName(IntEnum, uint8):
+     RECIPE_FOOD_CONTAINER = value(64, since=924)
+     RECIPE_BLOCKS_CONTAINER = value(65, since=924)
+     RECIPE_FURNACE_ITEMS_CONTAINER = value(66, since=924)
++    VIRTUAL_CONTAINER = value(71, since=2259)
+ 
+ 
+ class FullContainerName:
+@@ -185,6 +186,7 @@ class ContainerType(IntEnum, int8):
+     CRAFTER = 36
+     DATA_DRIVEN_CONTAINER = value(37, since=2193)
+     RESERVED_CONTAINER_TYPE = value(38, since=2225)
++    VIRTUAL_CONTAINER = value(39, since=2259)
+ 
+ 
+ @packet(id=47)
+@@ -418,3 +420,37 @@ class MobArmorEquipmentPacket:
+     legs: SerializedNetworkItemStackDescriptor
+     feet: SerializedNetworkItemStackDescriptor
+     body: SerializedNetworkItemStackDescriptor
++
++
++@type(since=2259)
++class VirtualContainerCloseKind(IntEnum, uint8):
++    REQUEST = 0
++    CLOSED = 1
++    CONFIRMED = 2
++
++
++@type(since=2259)
++class VirtualContainerCloseCause(IntEnum, uint8):
++    UNKNOWN = 0
++    USER_CLOSED = 1
++    SERVER_REQUESTED = 2
++    USER_BUSY = 3
++    CLIENT_NOT_READY = 4
++    INVALID_CONTENTS = 5
++    UI_CREATION_FAILED = 6
++    UI_CANCELLED = 7
++
++
++@packet(id=366, since=2259)
++class VirtualContainerOpenPacket:
++    container_id: ContainerID = field(type=uint8)
++    session_id: uvarint64
++    title: str
++    slots: list[SerializedNetworkItemStackDescriptor]
++
++
++@packet(id=367, since=2259)
++class VirtualContainerClosePacket:
++    session_id: uvarint64
++    kind: VirtualContainerCloseKind
++    cause: VirtualContainerCloseCause
+diff --git a/protocol/network.py b/protocol/network.py
+index c406894..c9d1745 100644
+--- a/protocol/network.py
++++ b/protocol/network.py
+@@ -263,6 +263,13 @@ class MinecraftPacketIds(IntEnum):
+     SERVERBOUND_CURSOR_ITEM_DRAG = value(358, since=2225)
+     CLIENTBOUND_PLAY_AUDIO_CONTENT = value(359, since=2225)
+     SERVERBOUND_REGISTER_AUDIO_CONTENT = value(360, since=2225)
++    CHAT = value(361, since=2259)
++    SERVERBOUND_REQUEST_ONLINE_MUSIC_PLAYBACK = value(362, since=2259)
++    CLIENTBOUND_ONLINE_MUSIC_PLAYBACK_RESPONSE = value(363, since=2259)
++    PLAYER_TOGGLE_ARMOR_VISIBILITY_REQUEST_PACKET = value(364, since=2259)
++    CLIENTBOUND_MUSIC_PLAYBACK_FAILURE = value(365, since=2259)
++    VIRTUAL_CONTAINER_OPEN = value(366, since=2259)
++    VIRTUAL_CONTAINER_CLOSE = value(367, since=2259)
+     END_ID = auto()
+ 
+ 
+@@ -418,6 +425,15 @@ class DisconnectFailReason(IntEnum):
+     MISSING_STRUCTURE_DATA = value(148, since=2193)
+     UNSUPPORTED_TRANSPORT = value(149, since=2193)
+     SUB_CLIENT_LOGIN_NOT_BOUND = value(150, since=2225)
++    SESSION_RUNTIME_ERROR = value(151, since=2259)
++    SESSION_INVALID_RESPONSE = value(152, since=2259)
++    SESSION_NETWORK_ERROR = value(153, since=2259)
++    SESSION_SERVICE_ERROR = value(154, since=2259)
++    SESSION_SERVICE_UNAVAILABLE = value(155, since=2259)
++    SESSION_THROTTLED = value(156, since=2259)
++    SESSION_REQUEST_REJECTED = value(157, since=2259)
++    SESSION_UNKNOWN_ERROR = value(158, since=2259)
++    BROKEN_DATA = value(159, since=2259)
+     MAX_DISCONNECT_FAIL_REASON = auto()
+ 
+ 
+@@ -560,6 +576,13 @@ class PacketCompressionAlgorithm(IntEnum, uint16):
+     NONE = 65535
+ 
+ 
++@type(since=2259)
++class SctpRecoveryProfile(IntEnum, uint8):
++    DEFAULT = 0
++    FAST = 1
++    BALANCED = 2
++
++
+ @packet(id=143)
+ class NetworkSettingsPacket:
+     """The server's answer to a network settings request, naming the compression
+@@ -572,6 +595,7 @@ class NetworkSettingsPacket:
+     client_throttle_enabled: bool
+     client_throttle_threshold: uint8
+     client_throttle_scalar: float
++    sctp_recovery_profile: SctpRecoveryProfile = field(since=2259)
+ 
+ 
+ @packet(id=94)
+diff --git a/protocol/pack.py b/protocol/pack.py
+index 2f036f3..a7a2701 100644
+--- a/protocol/pack.py
++++ b/protocol/pack.py
+@@ -5,7 +5,7 @@ import uuid
+ from enum import Enum, IntEnum, auto
+ from typing import Literal
+ 
+-from protocol import field, int8, int32, packet, type, uint16, uint32, uint64
++from protocol import field, int8, int32, packet, type, uint8, uint16, uint32, uint64
+ from protocol.game import Experiments
+ 
+ package = "bedrock.protocol"
+@@ -121,6 +121,13 @@ class PackInstanceId:
+     subpack_name: str
+ 
+ 
++@type(since=2259)
++class EditorPackType(IntEnum, uint8):
++    NONE = 0
++    CORE = 1
++    ANNOTATION = 2
++
++
+ @packet(id=7)
+ class ResourcePackStackPacket:
+     """The order the client applies the accepted texture packs in, with the base game
+@@ -131,7 +138,8 @@ class ResourcePackStackPacket:
+     texture_pack_ids_and_versions: list[PackInstanceId]
+     base_game_version: str
+     experiments: Experiments
+-    include_editor_packs: bool
++    include_editor_packs: bool = field(since=671, until=2259)
++    editor_pack_types: EditorPackType = field(since=2259)
+ 
+ 
+ class PackType(IntEnum, int8):
+diff --git a/protocol/player.py b/protocol/player.py
+index a1f6c81..a628a93 100644
+--- a/protocol/player.py
++++ b/protocol/player.py
+@@ -364,3 +364,8 @@ class PlayerListEntry:
+     is_host: bool
+     is_sub_client: bool
+     color: Color = field(since=800)
++
++
++@packet(id=364, since=2259)
++class PlayerToggleArmorVisibilityRequestPacket:
++    hide_armor: bool
+diff --git a/protocol/presence.py b/protocol/presence.py
+index 483ce13..bbacc55 100644
+--- a/protocol/presence.py
++++ b/protocol/presence.py
+@@ -67,10 +67,16 @@ class ClientStoreEntryPointConfiguration:
+     store_name: str
+ 
+ 
++@type(since=2259)
++class ManagedChatJoinInfo:
++    enabled: bool
++
++
+ class ServerConfigurationJoinInfo:
+     gatherings_configuration: GatheringsConfigurationJoinInfo | None
+     client_store_entry_point_configuration: ClientStoreEntryPointConfiguration | None = field(since=944)
+     presence_configuration: PresenceConfiguration | None = field(since=944)
++    managed_chat: ManagedChatJoinInfo | None = field(since=2259)
+ 
+ 
+ class ServerTelemetryData:
+@@ -85,12 +91,24 @@ class ServerPresenceInfoPacket:
+     presence_configuration: PresenceConfiguration | None
+ 
+ 
++@type(since=2259)
++class TransferPlayerUIOptions:
++    title_text: str | None
++    body_text: str | None
++    title_visible: bool | None
++    body_visible: bool | None
++    cancel_button_text: str | None
++    cancel_button_visible: bool | None
++    cancel_button_delay_seconds: float | None
++
++
+ @packet(id=85)
+ class TransferPacket:
+     destination: str
+     destination_port: uint16
+     reload_world: bool
+     gatherings_configuration: GatheringsConfigurationJoinInfo | None = field(since=2168)
++    server_transfer_settings: TransferPlayerUIOptions | None = field(since=2259)
+ 
+ 
+ @packet(id=350, since=1001)
+diff --git a/protocol/sound.py b/protocol/sound.py
+index 1133a6a..e443b86 100644
+--- a/protocol/sound.py
++++ b/protocol/sound.py
+@@ -6,7 +6,7 @@ from enum import Enum, IntEnum, auto
+ from typing import Literal
+ 
+ from protocol import field, int64, packet, type, uint8, uint32, uint64, value, varint32
+-from protocol.actor import ActorType, ActorUniqueID
++from protocol.actor import ActorRuntimeID, ActorType, ActorUniqueID
+ from protocol.common import BlockPos, Vec3
+ from protocol.network import NetworkBlockPosition
+ 
+@@ -590,7 +590,13 @@ class LevelSoundEvent(IntEnum, uint32):
+     MOUNT = value(611, since=2168)
+     DISMOUNT = value(612, since=2168)
+     STRAW_BED_BREAK_LEAVE = value(613, since=2168)
+-    ICE_BALL_BREAK = value(614, since=2225)
++    ICE_BALL_BREAK = value(614, since=2225, until=2259)
++    CONVERT_TO_FROSTBITE = value(614, since=2259)
++    CONVERT_TO_ZOMBIE = value(615, since=2259)
++    CRACK = value(616, since=2259)
++    ICE_BALL_THROW = value(617, since=2259)
++    RECORD_FLURRY = value(618, since=2259)
++    IMITATE_FROSTBITE = value(619, since=2259)
+     UNDEFINED = auto()
+ 
+ 
+@@ -598,6 +604,11 @@ class ServerSoundHandle:
+     value: uint64
+ 
+ 
++@type(since=2259)
++class SoundAttachOptions:
++    entity_to_attach_to_id: ActorRuntimeID
++
++
+ @packet(id=86, until=944)
+ class PlaySoundPacket:
+     name: str
+@@ -616,6 +627,8 @@ class PlaySoundPacket:
+     bypass_listener_range_check: bool = field(since=2193)
+     server_sound_handle: ServerSoundHandle | None = field(since=975)
+     playback_position_seconds: float | None = field(since=2193)
++    start_delay_seconds: float | None = field(since=2259)
++    attach_options: SoundAttachOptions | None = field(since=2259)
+ 
+ 
+ @packet(id=348, since=1001, until=2168)
+@@ -736,6 +749,7 @@ class SignedAudioContent:
+ class AudioContentPlaybackType(Enum):
+     MUSIC = 0
+     SOUND = 1
++    CONCURRENT_MUSIC = value(2, since=2259)
+ 
+ 
+ @packet(id=359, since=2225)
+@@ -758,6 +772,39 @@ class ServerboundRegisterAudioContentPacket:
+     registrations: list[AudioContentRegistrationEntry]
+ 
+ 
++@packet(id=362, since=2259)
++class ServerboundRequestOnlineMusicPlaybackPacket:
++    request_id: uint32
++    sound_event_name: str
++
++
++@type(since=2259)
++class MusicPlaybackState(IntEnum):
++    LOCAL = 0
++    ONLINE = 1
++    NOT_FOUND = 2
++    PENDING = 3
++
++
++@packet(id=363, since=2259)
++class ClientboundOnlineMusicPlaybackResponsePacket:
++    request_id: uint32
++    state: MusicPlaybackState = field(type=str)
++    shared_metadata: SignedAudioContent
++    playback_content: SignedAudioContent
++
++
++@type(since=2259)
++class MusicPlaybackFailureEntry:
++    state: MusicPlaybackState = field(type=str)
++    description: str
++
++
++@packet(id=365, since=2259)
++class ClientboundMusicPlaybackFailurePacket:
++    failures: list[MusicPlaybackFailureEntry]
++
++
+ @type(until=2168)
+ class SoundDataEvent(IntEnum):
+     STOP = 0
+diff --git a/protocol/structure.py b/protocol/structure.py
+index e95be5a..960cbed 100644
+--- a/protocol/structure.py
++++ b/protocol/structure.py
+@@ -138,6 +138,7 @@ class StructureBlockUpdatePacket:
+     data: StructureEditorData
+     trigger: bool
+     is_waterlogged: bool
++    keep_structure_void: bool = field(since=2259)
+ 
+ 
+ @packet(id=179)
+diff --git a/protocol/text.py b/protocol/text.py
+index 8126a88..1ab724c 100644
+--- a/protocol/text.py
++++ b/protocol/text.py
+@@ -53,6 +53,7 @@ class TextPacket:
+         type: TextPacketType
+         message: str
+         params: list[str]
++        queue: bool = field(since=2259)
+ 
+     localize: bool
+     body: MessageOnly | AuthorAndMessage | MessageAndParams
+@@ -88,3 +89,25 @@ class SetTitlePacket:
+     xuid: str
+     platform_online_id: str
+     filtered_title_text: str
++
++
++@packet(id=361, since=2259)
++class ChatPacket:
++    class SignedChat:
++        key_id: str
++        sender_id: str
++        message_id: str
++        scan_text: str
++        redacted_text: str
++        author_name: str
++        signature: str
++
++    class ChatFormatting:
++        name_prefix: str | None
++        name_postfix: str | None
++        message_prefix: str | None
++        message_postfix: str | None
++
++    signed_chat: SignedChat
++    room_id: str | None
++    formatting: ChatFormatting | None

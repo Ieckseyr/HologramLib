@@ -111,13 +111,13 @@ class _PlayerListener:
         self._plugin.sidebar.forget(event.player.name)
 
 
-HOLO_API_VERSION = "1.35.0"  # 库自身 API 版本，与 LL 版 HOLOGLIB_API_VERSION 对齐
+HOLO_API_VERSION = "1.37.0"  # 库自身 API 版本，与 LL 版 HOLOGLIB_API_VERSION 对齐
 
 
 class HologramLibPlugin(Plugin):
     api_version = "0.11"
     name = "HologramLib"
-    version = "26.60.2"
+    version = "26.71.0"
     description = "协议层显示库（形状/协议域）—— endstone 版"
     authors = ["伊希娅 EPSILON killcerr"]
     load = "POSTWORLD"
@@ -153,7 +153,6 @@ class HologramLibPlugin(Plugin):
         self._forms: FormApi | None = None
         self._itemdetail: ItemDetailApi | None = None
         self._effects_actor: ActorEffectApi | None = None
-        self._locatorbar: LocatorBarApi | None = None
         self._respawn: PlayerRespawnApi | None = None
         self._itemactor: ItemActorApi | None = None
         self._itemdisplay: ItemDisplayApi | None = None
@@ -375,11 +374,6 @@ class HologramLibPlugin(Plugin):
         return self._respawn
 
     @property
-    def locatorbar(self) -> LocatorBarApi:
-        assert self._locatorbar is not None, "HologramLib 尚未启用"
-        return self._locatorbar
-
-    @property
     def forms(self) -> FormApi:
         assert self._forms is not None, "HologramLib 尚未启用"
         return self._forms
@@ -410,7 +404,6 @@ class HologramLibPlugin(Plugin):
         self._forms = FormApi(self)
         self._itemdetail = ItemDetailApi(self)
         self._effects_actor = ActorEffectApi(self)
-        self._locatorbar = LocatorBarApi(self)
         self._respawn = PlayerRespawnApi(self)
         self._itemactor = ItemActorApi(self)
         self._itemdisplay = ItemDisplayApi(self)
